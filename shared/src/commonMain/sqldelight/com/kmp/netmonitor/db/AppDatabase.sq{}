@@ -1,0 +1,88 @@
+-- 捕获的网络数据包
+CREATE TABLE IF NOT EXISTS captured_packet (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    app_id TEXT NOT NULL,
+    app_name TEXT NOT NULL,
+    timestamp INTEGER NOT NULL,
+    method TEXT NOT NULL,
+    scheme TEXT NOT NULL,
+    host TEXT NOT NULL,
+    port INTEGER NOT NULL,
+    path TEXT NOT NULL,
+    full_path TEXT NOT NULL,
+    request_headers TEXT NOT NULL DEFAULT '{}',
+    request_content_type TEXT,
+    request_body_base64 TEXT,
+    request_body_size INTEGER NOT NULL DEFAULT 0,
+    status_code INTEGER,
+    status_message TEXT NOT NULL DEFAULT '',
+    response_headers TEXT NOT NULL DEFAULT '{}',
+    response_content_type TEXT,
+    response_body_base64 TEXT,
+    response_body_size INTEGER NOT NULL DEFAULT 0,
+    tls_version TEXT,
+    is_mocked INTEGER NOT NULL DEFAULT 0,
+    is_modified INTEGER NOT NULL DEFAULT 0,
+    latency_ms INTEGER
+);
+
+-- 拦截规则
+CREATE TABLE IF NOT EXISTS rule (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    name TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    priority INTEGER NOT NULL DEFAULT 0,
+    condition_json TEXT NOT NULL DEFAULT '{}',
+    action_json TEXT NOT NULL DEFAULT '{}',
+    created_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0
+);
+
+insertPacket:
+INSERT INTO captured_packet(app_id, app_name, timestamp, method, scheme, host, port, path, full_path, request_headers, request_content_type, request_body_base64, request_body_size, status_code, status_message, response_headers, response_content_type, response_body_base64, response_body_size, tls_version, is_mocked, is_modified, latency_ms)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+queryPackets:
+SELECT * FROM captured_packet
+WHERE (? IS NULL OR app_id = ?)
+  AND (? IS NULL OR host LIKE '%' || ? || '%')
+  AND (? IS NULL OR path LIKE '%' || ? || '%')
+  AND (? IS NULL OR method = ?)
+  AND (? IS NULL OR timestamp >= ?)
+  AND (? IS NULL OR timestamp <= ?)
+  AND (? IS NULL OR is_mocked = ?)
+  AND (? IS NULL OR status_code = ?)
+ORDER BY timestamp DESC
+LIMIT ? OFFSET ?;
+
+getPacketById:
+SELECT * FROM captured_packet WHERE id = ?;
+
+deletePacket:
+DELETE FROM captured_packet WHERE id = ?;
+
+getPacketCount:
+SELECT COUNT(*) AS cnt FROM captured_packet;
+
+getTotalUpload:
+SELECT COALESCE(SUM(request_body_size), 0) AS total FROM captured_packet;
+
+getTotalDownload:
+SELECT COALESCE(SUM(response_body_size), 0) AS total FROM captured_packet;
+
+-- 规则 CRUD
+insertRule:
+INSERT INTO rule(name, enabled, priority, condition_json, action_json, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+getAllRules:
+SELECT * FROM rule ORDER BY priority DESC;
+
+getRuleById:
+SELECT * FROM rule WHERE id = ?;
+
+updateRule:
+UPDATE rule SET name=?, enabled=?, priority=?, condition_json=?, action_json=?, updated_at=? WHERE id=?;
+
+deleteRule:
+DELETE FROM rule WHERE id = ?;
