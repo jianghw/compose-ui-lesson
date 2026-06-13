@@ -29,11 +29,12 @@ class LocalHttpProxy(
     private val repository: AndroidCaptureRepository,
     private val ruleEngine: RuleEngine,
     private val port: Int = 8080,
+    private val appTracker: ForegroundAppTracker? = null,
 ) {
     private var serverSocket: ServerSocket? = null
     private var acceptJob: Job? = null
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-    private val connectionHandler = ProxyConnection(repository, ruleEngine)
+    private val connectionHandler = ProxyConnection(repository, ruleEngine, appTracker)
 
     /**
      * Start the proxy server

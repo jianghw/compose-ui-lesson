@@ -17,3 +17,4 @@ dependencyResolutionManagement {
 rootProject.name = "compose-ui-lesson"
 include(":shared")
 include(":androidApp")
+include(":desktopApp")

@@ -41,7 +41,14 @@ import java.net.Socket
 class ProxyConnection(
     private val repository: AndroidCaptureRepository,
     private val ruleEngine: RuleEngine,
+    private val appTracker: ForegroundAppTracker? = null,
 ) {
+    /** 解析来源 App 名称 */
+    private fun resolveAppName(): String {
+        val pkg = appTracker?.getForegroundPackage()
+        return if (pkg != null) appTracker?.resolveAppName(pkg) ?: pkg else "未知来源"
+    }
+
     /**
      * Handle one client connection
      *
@@ -91,7 +98,7 @@ class ProxyConnection(
             is RuleAction.Block -> {
                 val response = CapturedResponse(statusCode = 403, statusMessage = "Blocked by rule")
                 val packet = CapturedPacket(
-                    id = 0, appId = clientIp, appName = clientIp,
+                    id = 0, appId = resolveAppName(), appName = resolveAppName(),
                     timestamp = System.currentTimeMillis(),
                     request = capturedRequest, response = response, isModified = true,
                 )
@@ -101,7 +108,7 @@ class ProxyConnection(
             is RuleAction.Mock -> {
                 val mockResp = MockEngine().buildMockResponse(action.response)
                 val packet = CapturedPacket(
-                    id = 0, appId = clientIp, appName = clientIp,
+                    id = 0, appId = resolveAppName(), appName = resolveAppName(),
                     timestamp = System.currentTimeMillis(),
                     request = capturedRequest, response = mockResp, isMocked = true,
                 )
@@ -167,7 +174,7 @@ class ProxyConnection(
 
             // Record to repository
             val packet = CapturedPacket(
-                id = 0, appId = clientIp, appName = clientIp,
+                id = 0, appId = resolveAppName(), appName = resolveAppName(),
                 timestamp = startTime,
                 request = request, response = capturedResponse,
                 isModified = isModified, latencyMs = latency,
@@ -180,7 +187,7 @@ class ProxyConnection(
             val latency = System.currentTimeMillis() - startTime
             val response = CapturedResponse(statusCode = 502, statusMessage = "Connection Failed")
             val packet = CapturedPacket(
-                id = 0, appId = clientIp, appName = clientIp,
+                id = 0, appId = resolveAppName(), appName = resolveAppName(),
                 timestamp = startTime,
                 request = request, response = response, latencyMs = latency,
             )
@@ -252,7 +259,7 @@ class ProxyConnection(
             val latency = System.currentTimeMillis() - startTime
             val response = CapturedResponse(statusCode = 200, statusMessage = "Connection Established")
             val packet = CapturedPacket(
-                id = 0, appId = clientIp, appName = clientIp,
+                id = 0, appId = resolveAppName(), appName = resolveAppName(),
                 timestamp = startTime,
                 request = capturedRequest, response = response, latencyMs = latency,
             )

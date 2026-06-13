@@ -3,24 +3,25 @@ package com.kmp.netmonitor.ui.settings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.kmp.netmonitor.ui.theme.NetGreen
 
 /**
- * [Compose 教学] 设置页面
- *
- * 知识点：
- * - Switch：开关控件，onCheckedChange 回调
- * - 分组 Card：将相关设置放在同一个卡片中
- * - remember + mutableStateOf：管理开关状态
- * - Slider：滑块控件，onValueChange 回调
- * - Text + description：每个设置项有标题和描述
+ * [Compose 教学] 设置页面 — 包含 MITM 证书管理
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     vpnRunning: Boolean = false,
+    caInitialized: Boolean = false,
+    caCertPem: String? = null,
     onToggleVpn: (Boolean) -> Unit = {},
     onClearData: () -> Unit = {},
     onExportData: () -> Unit = {},
@@ -123,17 +124,67 @@ fun SettingsScreen(
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("证书管理", style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = onInstallCert,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("安装 CA 证书")
+
+                // 证书状态指示
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        shape = MaterialTheme.shapes.extraSmall,
+                        color = if (caInitialized) NetGreen.copy(alpha = 0.15f)
+                                else MaterialTheme.colorScheme.errorContainer,
+                    ) {
+                        Text(
+                            text = if (caInitialized) "CA 证书已生成" else "CA 证书未生成",
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (caInitialized) NetGreen else MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
-                Text(
-                    text = "安装后可拦截 HTTPS 流量。证书仅在本地使用。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Spacer(modifier = Modifier.height(12.dp))
+
+                if (caInitialized) {
+                    // 安装按钮
+                    OutlinedButton(
+                        onClick = onInstallCert,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("安装 CA 证书到系统")
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // 安装说明
+                    Text(
+                        text = "安装步骤：",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    val steps = listOf(
+                        "1. 点击上方按钮导出证书文件",
+                        "2. 打开 设置 → 安全 → 加密与凭据",
+                        "3. 选择「安装证书」 → 「CA 证书」",
+                        "4. 选择导出的 netmonitor-ca.pem 文件",
+                        "5. 输入设备锁屏密码确认",
+                        "6. 重启 NetMonitor 应用",
+                    )
+                    steps.forEach { step ->
+                        Text(
+                            text = step,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "CA 证书未生成，尝试重启应用或检查存储权限。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             }
         }
 

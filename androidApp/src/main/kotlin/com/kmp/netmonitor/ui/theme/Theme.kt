@@ -3,32 +3,32 @@ package com.kmp.netmonitor.ui.theme
 import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
 /**
- * [Compose 教学] 主题 Composable — Material 3 动态颜色
+ * [Compose 教学] Material 3 动态色主题
  *
  * 知识点：
- * - @Composable：标记可组合函数，Compose 的核心注解
- *   只能在其他 @Composable 函数中调用
- *   Compose 编译器会自动管理重组（Recomposition）
- * - MaterialTheme：Material 3 主题容器
- *   包含 colorScheme（颜色）、typography（排版）、shapes（形状）
- *   子组件自动继承主题设置
- * - dynamicColor：Android 12+ 的动态颜色
- *   根据用户壁纸自动生成配色方案
- *   isSystemInDarkTheme()：检查系统暗色模式
- * - SideEffect：Compose 副作用 API
- *   在每次成功重组后执行，用于设置状态栏颜色等一次性操作
- * - LocalView / LocalContext：Compose 的 CompositionLocal
- *   隐式向下传递的值，不需要通过参数逐层传递
- *   类似 React 的 Context
+ * - dynamicColor: Android 12+ 根据壁纸自动生成配色
+ * - lightColorScheme / darkColorScheme: 手动定义明/暗配色
+ * - 语义色槽位使用规范：
+ *   primary       → 品牌色/主要操作
+ *   secondary     → 次要操作
+ *   tertiary      → 强调色/高亮
+ *   error         → 错误/警告
+ *   surface       → 背景
+ *   surfaceVariant → 卡片/列表项背景
+ *   outline       → 边框/分割线
+ *   onPrimary     → primary 上的文字色（必须与 primary 高对比度）
  */
 @Composable
 fun NetMonitorTheme(
@@ -36,42 +36,59 @@ fun NetMonitorTheme(
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    // --- 颜色方案 ---
     val colorScheme = when {
-        // Android 12+ 支持动态颜色（根据壁纸生成配色）
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context)
             else dynamicLightColorScheme(context)
         }
         darkTheme -> darkColorScheme(
-            primary = Purple80,
-            secondary = PurpleGrey80,
-            tertiary = Pink80,
-            surface = NetDarkSurface,
-            surfaceVariant = NetDarkCard,
+            primary = DynamicDarkPrimary,
+            onPrimary = DynamicDarkOnPrimary,
+            secondary = DynamicDarkSecondary,
+            tertiary = DynamicDarkTertiary,
+            surface = DynamicDarkSurface,
+            surfaceVariant = DynamicDarkSurfaceVariant,
         )
         else -> lightColorScheme(
-            primary = Purple40,
-            secondary = PurpleGrey40,
-            tertiary = Pink40,
+            primary = DynamicLightPrimary,
+            onPrimary = DynamicLightOnPrimary,
+            secondary = DynamicLightSecondary,
+            tertiary = DynamicLightTertiary,
+            surface = DynamicLightSurface,
+            surfaceVariant = DynamicLightSurfaceVariant,
         )
     }
 
-    // --- 状态栏颜色 ---
+    // 状态栏颜色
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
             window.statusBarColor = colorScheme.primary.toArgb()
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars =
+                !darkTheme && !isDarkColor(colorScheme.primary)
         }
     }
 
-    // --- 应用主题 ---
     MaterialTheme(
         colorScheme = colorScheme,
         typography = Typography,
+        shapes = AppShapes,
         content = content,
     )
 }
+
+/** 判断颜色是否为深色（用于状态栏图标颜色决策） */
+private fun isDarkColor(color: Color): Boolean {
+    val luminance = 0.299 * color.red + 0.587 * color.green + 0.114 * color.blue
+    return luminance < 0.5
+}
+
+/** 自定义形状 */
+val AppShapes = Shapes(
+    extraSmall = RoundedCornerShape(4.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+)
