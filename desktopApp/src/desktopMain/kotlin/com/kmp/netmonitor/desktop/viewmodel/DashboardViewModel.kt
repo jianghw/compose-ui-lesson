@@ -40,6 +40,10 @@ class DashboardViewModel {
     private val _interceptorState = MutableStateFlow("unknown")
     val interceptorState: StateFlow<String> = _interceptorState.asStateFlow()
 
+    /** 远程操作提示消息 */
+    private val _statusMessage = MutableStateFlow<String?>(null)
+    val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
+
     private val _host = MutableStateFlow("127.0.0.1")
     val host: StateFlow<String> = _host.asStateFlow()
 
@@ -116,12 +120,25 @@ class DashboardViewModel {
 
     /**
      * 切换拦截器状态
+     *
+     * 注意：启动拦截需要在手机端授权 VPN 权限，远程只能停止
      */
     fun toggleInterceptor() {
         scope.launch {
-            val running = _interceptorState.value != "RUNNING"
-            client?.sendCommand(ControlMessage.SetInterceptor(running))
+            val running = _interceptorState.value == "RUNNING"
+            if (!running) {
+                // 远程无法启动 VPN（需要在手机端点击授权）
+                _statusMessage.value = "请在手机端先启动拦截（授权 VPN 权限）"
+                return@launch
+            }
+            client?.sendCommand(ControlMessage.SetInterceptor(false))
+            _statusMessage.value = null
         }
+    }
+
+    /** 清除状态提示消息 */
+    fun clearStatusMessage() {
+        _statusMessage.value = null
     }
 
     /**

@@ -40,8 +40,18 @@ fun RemoteMonitorApp(viewModel: DashboardViewModel) {
     val rules by viewModel.rules.collectAsState()
     val stats by viewModel.trafficStats.collectAsState()
     val interceptorState by viewModel.interceptorState.collectAsState()
+    val statusMessage by viewModel.statusMessage.collectAsState()
 
     var selectedTab by remember { mutableStateOf(DesktopTab.DASHBOARD) }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // 显示提示消息
+    LaunchedEffect(statusMessage) {
+        statusMessage?.let {
+            snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Long)
+            viewModel.clearStatusMessage()
+        }
+    }
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -105,6 +115,7 @@ fun RemoteMonitorApp(viewModel: DashboardViewModel) {
                 }
             },
             containerColor = Color(0xFF0F172A),
+            snackbarHost = { SnackbarHost(snackbarHostState) },
         ) { paddingValues ->
             Column(
                 modifier = Modifier
