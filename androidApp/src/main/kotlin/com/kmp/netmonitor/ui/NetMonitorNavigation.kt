@@ -255,23 +255,37 @@ fun NetMonitorNavigation() {
 
             // ─── 统计 ───
             composable(Routes.STATS) {
+                val vm: com.kmp.netmonitor.ui.stats.StatsViewModel = viewModel(
+                    factory = SimpleFactory { com.kmp.netmonitor.ui.stats.StatsViewModel(repository) }
+                )
+                val stats by vm.stats.collectAsState()
+                val totalRequests by vm.totalRequests.collectAsState()
+                val totalUpload by vm.totalUpload.collectAsState()
+                val totalDownload by vm.totalDownload.collectAsState()
                 StatsScreen(
-                    stats = buildTrafficStats(allPackets),
-                    totalRequests = allPackets.size.toLong(),
-                    totalUpload = allPackets.sumOf { it.request.bodySize ?: 0L },
-                    totalDownload = allPackets.sumOf { it.response?.bodySize ?: 0L },
+                    stats = stats,
+                    totalRequests = totalRequests,
+                    totalUpload = totalUpload,
+                    totalDownload = totalDownload,
                 )
             }
 
             // ─── 设置 ───
             composable(Routes.SETTINGS) {
                 val certManager = app.certificateManager
-                val caInitialized = certManager.isCaInitialized()
+                val vm: com.kmp.netmonitor.ui.settings.SettingsViewModel = viewModel(
+                    factory = SimpleFactory {
+                        com.kmp.netmonitor.ui.settings.SettingsViewModel(repository, certManager)
+                    }
+                )
+                val vpnRunning by vm.vpnRunning.collectAsState()
+                val caInitialized by vm.caInitialized.collectAsState()
+                val caCertPem by vm.caCertPem.collectAsState()
 
                 SettingsScreen(
-                    vpnRunning = interceptorState == InterceptorState.RUNNING,
+                    vpnRunning = vpnRunning,
                     caInitialized = caInitialized,
-                    caCertPem = if (caInitialized) certManager.getCaCertPem() else null,
+                    caCertPem = caCertPem,
                     onToggleVpn = { enable ->
                         if (enable) {
                             val pi = VpnService.prepare(context)
@@ -290,39 +304,36 @@ fun NetMonitorNavigation() {
                             }.also { context.startService(it) }
                         }
                     },
-                    onClearData = {},
-                    onExportData = {},
+                    onClearData = { vm.clearData() },
+                    onExportData = {
+                        // 导出功能预留
+                    },
                     onInstallCert = {
-                        val pem = certManager.getCaCertPem()
-                                android.util.Log.d("CertInstall", "PEM: ${pem?.substring(0, Math.min(50, pem?.length?:0))}")
-                                if (pem != null && pem.length > 100) {
-                                    // 直接写入公共下载目录
-                                    try {
-                                        if (Build.VERSION.SDK_INT >= 29) {
-                                            // Android 10+: MediaStore
-                                            val values = android.content.ContentValues().apply {
-                                                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, "NetMonitor-CA.crt")
-                                                put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/x-x509-ca-cert")
-                                                put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
-                                            }
-                                            val uri = context.contentResolver.insert(
-                                                android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values
-                                            )
-                                            if (uri != null) {
-                                                context.contentResolver.openOutputStream(uri)?.use {
-                                                    it.write(pem.toByteArray())
-                                                }
-                                                android.util.Log.d("CertInstall", "MediaStore 写入成功")
-                                            }
-                                        }
-                                    } catch (e: Exception) {
-                                        android.util.Log.e("CertInstall", "MediaStore 写入失败: ${e.message}")
+                        val pem = caCertPem
+                        if (pem != null && pem.length > 100) {
+                            try {
+                                if (Build.VERSION.SDK_INT >= 29) {
+                                    val values = android.content.ContentValues().apply {
+                                        put(android.provider.MediaStore.Downloads.DISPLAY_NAME, "NetMonitor-CA.crt")
+                                        put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/x-x509-ca-cert")
+                                        put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
                                     }
-                                    // 打开安全设置，引导用户手动安装
-                                    Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS).apply {
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    }.also { context.startActivity(it) }
+                                    val uri = context.contentResolver.insert(
+                                        android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values
+                                    )
+                                    if (uri != null) {
+                                        context.contentResolver.openOutputStream(uri)?.use {
+                                            it.write(pem.toByteArray())
+                                        }
+                                    }
                                 }
+                            } catch (e: Exception) {
+                                android.util.Log.e("CertInstall", "MediaStore 写入失败: ${e.message}")
+                            }
+                            Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }.also { context.startActivity(it) }
+                        }
                     },
                 )
             }
