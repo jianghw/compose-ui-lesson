@@ -74,6 +74,8 @@ class WebServer(
 
                 // 监听仓库新数据，通过 WebSocket 推送给浏览器
                 val relayJob = launch { relayRepositoryPackets() }
+                // 监听拦截器状态变化，通过 WebSocket 推送给浏览器
+                val stateRelayJob = launch { relayWebSocketState() }
 
                 while (isActive) {
                     try {
@@ -139,6 +141,18 @@ class WebServer(
             val statsMsg = """{"type":"stats","upload":$upload,"download":$download,"count":$count}"""
             synchronized(wsClients) {
                 wsClients.forEach { it.send(statsMsg) }
+            }
+        }
+    }
+
+    /**
+     * 监听拦截器状态变化，通过 WebSocket 推送给浏览器
+     */
+    private suspend fun relayWebSocketState() {
+        interceptor.state.collect { state ->
+            val msg = """{"type":"state","state":"${state.name}"}"""
+            synchronized(wsClients) {
+                wsClients.forEach { it.send(msg) }
             }
         }
     }

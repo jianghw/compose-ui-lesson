@@ -193,6 +193,11 @@ function connectWebSocket() {
             addPacketToRecent(msg.data);
         } else if (msg.type === 'stats') {
             updateStats(msg);
+        } else if (msg.type === 'state') {
+            interceptorRunning = msg.state === 'RUNNING';
+            const btn = document.getElementById('interceptorToggle');
+            btn.textContent = interceptorRunning ? '停止拦截' : '启动拦截';
+            btn.className = interceptorRunning ? 'btn btn-danger' : 'btn btn-primary';
         }
     };
 }

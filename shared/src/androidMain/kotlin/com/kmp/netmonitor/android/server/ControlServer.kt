@@ -75,6 +75,8 @@ class ControlServer(
 
                 // 监听仓库新数据，广播给桌面端
                 val packetRelayJob = launch { relayRepositoryPackets() }
+                // 监听拦截器状态变化，广播给桌面端
+                val stateRelayJob = launch { relayInterceptorState() }
 
                 // 接受连接循环
                 while (isActive) {
@@ -153,6 +155,15 @@ class ControlServer(
                 }
                 lastCount = newCount
             }
+        }
+    }
+
+    /**
+     * 监听拦截器状态变化，实时推送给所有连接的桌面端
+     */
+    private suspend fun relayInterceptorState() {
+        interceptor.state.collect { state ->
+            broadcastInterceptorState(state.name)
         }
     }
 
