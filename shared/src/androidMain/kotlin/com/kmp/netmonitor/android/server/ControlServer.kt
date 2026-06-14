@@ -243,10 +243,11 @@ class ControlServer(
 
                 is ControlMessage.SetInterceptor -> {
                     if (message.running) {
-                        // 启动拦截（通过 intercept() 已在 relayInterceptorPackets 中启动）
-                        // 实际上 relayInterceptorPackets 中已调用 start()
+                        // VPN 启动需要在手机端点击授权，远程无法直接启动
+                        // 用户需要在手机应用内点击「启动拦截」并授权 VPN 权限
                         sendMessage(ControlMessage.CommonResponse(
-                            success = true, message = "Interceptor started"
+                            success = false,
+                            message = "请在手机端启动拦截（需要 VPN 授权）",
                         ))
                     } else {
                         interceptor.stop()

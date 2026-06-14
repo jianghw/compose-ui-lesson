@@ -236,8 +236,8 @@ class WebServer(
     }
 
     private fun handleInterceptorStart(): String {
-        // 启动已在 relayToWebSocket 中由 interceptor.start() 处理
-        return """{"success":true,"message":"Interceptor started"}"""
+        // VPN 启动需要在手机端授权，远程无法直接启动
+        return """{"success":false,"message":"请在手机端启动拦截（需要 VPN 授权）"}"""
     }
 
     private fun handleInterceptorStop(): String {

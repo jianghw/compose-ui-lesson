@@ -29,8 +29,6 @@ compose.desktop {
     application {
         mainClass = "com.kmp.netmonitor.desktop.MainKt"
 
-        jvmArgs += "-Dskiko.renderApi=SOFTWARE"
-
         nativeDistributions {
             targetFormats(
                 org.jetbrains.compose.desktop.application.dsl.TargetFormat.Dmg,
