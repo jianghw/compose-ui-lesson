@@ -73,8 +73,8 @@ class ControlServer(
                 _isRunning.value = true
                 Log.d(TAG, "ControlServer 启动在端口 $port")
 
-                // 等待拦截器数据
-                val packetJob = launch { relayInterceptorPackets() }
+                // 监听仓库新数据，广播给桌面端
+                val packetRelayJob = launch { relayRepositoryPackets() }
 
                 // 接受连接循环
                 while (isActive) {
@@ -137,11 +137,22 @@ class ControlServer(
     // --- 内部实现 ---
 
     /**
-     * 将拦截器的数据流转发给所有连接的桌面端
+     * 监听仓库新数据，实时推送给所有连接的桌面端
+     *
+     * 替换了 relayInterceptorPackets() — 因为拦截器流可能为空
+     * 改为直接监听 CaptureRepository.recentPackets，数据更可靠
      */
-    private suspend fun relayInterceptorPackets() {
-        interceptor.start().collect { packet ->
-            broadcastPacket(packet)
+    private suspend fun relayRepositoryPackets() {
+        var lastCount = 0
+        repository.recentPackets.collect { packets ->
+            val newCount = packets.size
+            if (newCount > lastCount) {
+                // 只广播新增的数据包
+                for (i in lastCount until newCount) {
+                    broadcastPacket(packets[i])
+                }
+                lastCount = newCount
+            }
         }
     }
 

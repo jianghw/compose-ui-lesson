@@ -72,8 +72,8 @@ class WebServer(
                 Log.d(TAG, "WebServer 启动在端口 $port")
                 Log.d(TAG, "浏览器打开 http://<手机IP>:$port/")
 
-                // 启动拦截器数据转发到 WebSocket
-                val relayJob = launch { relayToWebSocket() }
+                // 监听仓库新数据，通过 WebSocket 推送给浏览器
+                val relayJob = launch { relayRepositoryPackets() }
 
                 while (isActive) {
                     try {
@@ -113,12 +113,26 @@ class WebServer(
     // --- 内部实现 ---
 
     /**
-     * 拦截器数据转发到 WebSocket 客户端
+     * 监听仓库新数据，通过 WebSocket 推送给浏览器
+     *
+     * 替换了 relayToWebSocket()，不依赖拦截器流
+     * 直接从 CaptureRepository 读取新数据推送
      */
-    private suspend fun relayToWebSocket() {
-        interceptor.start().collect { packet ->
-            broadcastPacket(packet)
-            // 同时广播统计
+    private suspend fun relayRepositoryPackets() {
+        var lastCount = 0
+        repository.recentPackets.collect { packets ->
+            val newCount = packets.size
+            if (newCount > lastCount) {
+                for (i in lastCount until newCount) {
+                    val packet = packets[i]
+                    val msg = json.encodeToString(packet)
+                    synchronized(wsClients) {
+                        wsClients.forEach { it.send("{\"type\":\"packet\",\"data\":$msg}") }
+                    }
+                }
+                lastCount = newCount
+            }
+            // 广播统计
             val upload = repository.getTotalUploadBytes()
             val download = repository.getTotalDownloadBytes()
             val count = repository.getPacketCount()
