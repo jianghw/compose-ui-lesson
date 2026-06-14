@@ -154,13 +154,13 @@ private fun PacketRow(packet: CapturedPacket) {
 }
 
 @Composable
-private fun TableHeader(text: String, weight: Float) {
+private fun RowScope.TableHeader(text: String, fraction: Float) {
     Text(
         text = text,
         color = Color(0xFF94A3B8),
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
-        modifier = Modifier.weight(weight),
+        modifier = Modifier.weight(fraction),
     )
 }
 

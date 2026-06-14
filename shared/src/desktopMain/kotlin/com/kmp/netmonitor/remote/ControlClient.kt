@@ -24,11 +24,11 @@ class ControlClient(
     private val host: String,
     private val port: Int = 9527,
 ) {
-    private val _connectionState = MutableStateFlow(ConnectionState.DISCONNECTED)
+    private val _connectionState = MutableStateFlow<ConnectionState>(ConnectionState.DISCONNECTED)
     val connectionState: StateFlow<ConnectionState> = _connectionState.asStateFlow()
 
     private val _receivedPackets = MutableSharedFlow<CapturedPacket>(extraBufferCapacity = 64)
-    val receivedPackets: SharedFlow<CapturedPacket> = _receivedPackets.asStateFlow()
+    val receivedPackets: SharedFlow<CapturedPacket> = _receivedPackets.asSharedFlow()
 
     private val _interceptorState = MutableStateFlow("unknown")
     val interceptorState: StateFlow<String> = _interceptorState.asStateFlow()

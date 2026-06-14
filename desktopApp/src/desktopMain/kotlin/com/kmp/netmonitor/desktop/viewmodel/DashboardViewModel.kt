@@ -40,7 +40,7 @@ class DashboardViewModel {
     private val _interceptorState = MutableStateFlow("unknown")
     val interceptorState: StateFlow<String> = _interceptorState.asStateFlow()
 
-    private val _host = MutableStateFlow("192.168.1.100")
+    private val _host = MutableStateFlow("127.0.0.1")
     val host: StateFlow<String> = _host.asStateFlow()
 
     private val _port = MutableStateFlow("9527")

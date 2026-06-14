@@ -37,7 +37,7 @@ import java.net.URLDecoder
  * - POST /api/interceptor/start → 启动拦截
  * - POST /api/interceptor/stop → 停止拦截
  * - /ws → WebSocket 实时推送
- * - /* /index.html → 静态 Web 管理页面
+ * - /index.html → 静态 Web 管理页面
  *
  * 端口：8081（避免与 VPN 本地代理 8080 端口冲突）
  */
@@ -405,7 +405,7 @@ class WebServer(
 
         fun sendPong() {
             try {
-                output.write(byteArrayOf(0x8A, 0x00)) // FIN + pong
+                output.write(byteArrayOf(0x8A.toByte(), 0x00)) // FIN + pong
                 output.flush()
             } catch (_: Exception) {}
         }

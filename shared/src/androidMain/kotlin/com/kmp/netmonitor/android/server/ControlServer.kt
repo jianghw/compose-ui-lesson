@@ -194,7 +194,7 @@ class ControlServer(
             var pending = ByteArray(0)
 
             try {
-                while (isActive && !closed) {
+                while (!closed) {
                     val bytesRead = inputStream.read(buffer)
                     if (bytesRead == -1) break
 
@@ -218,7 +218,7 @@ class ControlServer(
                     }
                 }
             } catch (e: Exception) {
-                if (isActive) Log.d(TAG, "客户端断开: ${e.message}")
+                Log.d(TAG, "客户端断开: ${e.message}")
             } finally {
                 close()
                 synchronized(connections) {

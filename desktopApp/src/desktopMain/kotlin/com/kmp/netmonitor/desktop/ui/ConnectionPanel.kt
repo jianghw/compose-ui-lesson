@@ -28,7 +28,7 @@ fun ConnectionPanel(
     isConnected: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    var hostInput by remember { mutableStateOf("192.168.1.100") }
+    var hostInput by remember { mutableStateOf("127.0.0.1") }
     var portInput by remember { mutableStateOf("9527") }
     val scope = rememberCoroutineScope()
 

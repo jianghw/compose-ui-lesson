@@ -163,6 +163,7 @@ private fun ActionBadge(label: String, bgColor: Color = Color(0xFF334155)) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddRuleDialog(
     onDismiss: () -> Unit,

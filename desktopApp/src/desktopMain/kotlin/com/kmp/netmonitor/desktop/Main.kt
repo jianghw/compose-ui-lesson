@@ -3,6 +3,7 @@ package com.kmp.netmonitor.desktop
 import androidx.compose.desktop.ui.tooling.preview.Preview
 import androidx.compose.runtime.*
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.window.*
 import com.kmp.netmonitor.desktop.viewmodel.DashboardViewModel
 
@@ -20,10 +21,11 @@ import com.kmp.netmonitor.desktop.viewmodel.DashboardViewModel
  * 3. 连接成功后即可远程监控和管理
  */
 fun main() = application {
-    var isVisible by remember { mutableStateOf(true) }
-
     Window(
-        onCloseRequest = { isVisible = false },
+        onCloseRequest = {
+            // 退出应用，关闭窗口而不是隐藏
+            exitApplication()
+        },
         title = "NetMonitor 远程控制台",
         state = rememberWindowState(
             width = 1200.dp,
@@ -31,9 +33,7 @@ fun main() = application {
             position = WindowPosition(Alignment.Center),
         ),
     ) {
-        if (isVisible) {
-            NetMonitorDesktopApp()
-        }
+        NetMonitorDesktopApp()
     }
 }
 
