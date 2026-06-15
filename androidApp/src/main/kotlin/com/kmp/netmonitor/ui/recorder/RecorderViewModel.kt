@@ -2,11 +2,12 @@ package com.kmp.netmonitor.ui.recorder
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.kmp.netmonitor.NetMonitorApp
 import com.kmp.netmonitor.engine.MockEngine
-import com.kmp.netmonitor.model.CapturedPacket
 import com.kmp.netmonitor.repository.CaptureRepository
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -29,7 +30,8 @@ class RecorderViewModel(
     private val _isRecording = MutableStateFlow(false)
     val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
 
-    private var recordingJob: kotlinx.coroutines.Job? = null
+    private var recordingJob: Job? = null
+    private var lastRecordedCount = 0
 
     init {
         refreshSessions()
@@ -40,17 +42,19 @@ class RecorderViewModel(
         if (_isRecording.value) return
         mockEngine.startRecording(name)
         _isRecording.value = true
+        lastRecordedCount = 0
 
-        // 启动协程，实时采集新增数据包
+        // 启动协程，采集新增的数据包
         recordingJob = viewModelScope.launch {
             repository.recentPackets.collect { packets ->
-                // 只采集新增的数据包
-                if (packets.isNotEmpty() && _isRecording.value) {
-                    // 最近一条数据写入录制
-                    val latest = packets.lastOrNull()
-                    if (latest != null) {
-                        mockEngine.recordPacket(latest)
+                if (!_isRecording.value) return@collect
+                val newCount = packets.size
+                if (newCount > lastRecordedCount) {
+                    // 只录制新增的数据包
+                    for (i in lastRecordedCount until newCount) {
+                        mockEngine.recordPacket(packets[i])
                     }
+                    lastRecordedCount = newCount
                 }
             }
         }
@@ -78,12 +82,8 @@ class RecorderViewModel(
 
     /** 删除录制会话 */
     fun delete(name: String) {
-        viewModelScope.launch {
-            // 从录制列表中移除（MockEngint 不直接支持删除，用重新构建列表替代）
-            val updated = mockEngine.recordings.value.filter { it.name != name }
-            // 通过反射方式清除并重建 - 简单处理
-            refreshSessions()
-        }
+        mockEngine.deleteRecording(name)
+        refreshSessions()
     }
 
     private fun refreshSessions() {

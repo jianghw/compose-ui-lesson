@@ -82,6 +82,13 @@ class MockEngine {
 
     val isRecording: Boolean get() = activeRecording != null
 
+    /**
+     * 删除指定名称的录制会话
+     */
+    fun deleteRecording(name: String) {
+        _recordings.value = _recordings.value.filter { it.name != name }
+    }
+
     // --- 回放 ---
 
     /**
