@@ -64,12 +64,35 @@ jobs:
           echo "APK_PATH=$APK_PATH"
           echo "apk-path=$APK_PATH" >> $GITHUB_OUTPUT
 
-      # 8. 上传 APK 为构建产物
+      # 8. 构建桌面端发行包
+      - name: Build Desktop Distribution
+        run: ./gradlew :desktopApp:packageDistributionForCurrentOS --no-daemon --stacktrace
+
+      # 9. 定位桌面端安装包
+      - name: Locate Desktop Package
+        id: desktop
+        run: |
+          DESKTOP_PATH=$(find desktopApp/build/compose/binaries -type f 2>/dev/null | head -5)
+          echo "DESKTOP_PATH=$DESKTOP_PATH"
+          # Find .deb file specifically
+          DEB_PATH=$(find desktopApp/build/compose/binaries -name "*.deb" -type f 2>/dev/null | head -1)
+          echo "deb-path=$DEB_PATH" >> $GITHUB_OUTPUT
+          echo "desktop-dir=desktopApp/build/compose/binaries" >> $GITHUB_OUTPUT
+
+      # 10. 上传 APK 为构建产物
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NetMonitor-Release
+          name: NetMonitor-Android-APK
           path: ${{ steps.apk.outputs.apk-path }}
+          retention-days: 30
+
+      # 11. 上传桌面端安装包
+      - name: Upload Desktop Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NetMonitor-Desktop
+          path: ${{ steps.desktop.outputs.desktop-dir }}
           retention-days: 30
 
   release:
@@ -79,10 +102,17 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download APK
+      - name: Download Android APK
         uses: actions/download-artifact@v4
         with:
-          name: NetMonitor-Release
+          name: NetMonitor-Android-APK
+          path: android/
+
+      - name: Download Desktop Package
+        uses: actions/download-artifact@v4
+        with:
+          name: NetMonitor-Desktop
+          path: desktop/
 
       - name: Determine Release Info
         id: info
@@ -102,9 +132,11 @@ jobs:
             - 请在此处填写 Release Notes
 
             ### 下载
-            - APK 见附件
+            - Android APK → android/ 目录
+            - 桌面端安装包 → desktop/ 目录
           files: |
-            *.apk
+            android/*.apk
+            desktop/**
           draft: false
           prerelease: false
         env:
