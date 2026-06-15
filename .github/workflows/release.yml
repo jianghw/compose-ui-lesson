@@ -122,6 +122,7 @@ jobs:
             ${{ runner.os }}-gradle-
 
       - name: Build Windows MSI
+        shell: cmd
         run: gradlew.bat :desktopApp:packageDistributionForCurrentOS --no-daemon --stacktrace
 
       - name: Locate MSI
