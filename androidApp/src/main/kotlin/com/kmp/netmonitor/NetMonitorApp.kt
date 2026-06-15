@@ -35,7 +35,7 @@ class NetMonitorApp : Application() {
 
     val ruleEngine: RuleEngine by lazy { RuleEngine() }
     val mockEngine: MockEngine by lazy { MockEngine() }
-    val repository: CaptureRepository by lazy { AndroidCaptureRepository() }
+    val repository: CaptureRepository by lazy { AndroidCaptureRepository(cacheDir) }
     val certificateManager: CertificateManager by lazy {
         CertificateManager(cacheDir)
     }

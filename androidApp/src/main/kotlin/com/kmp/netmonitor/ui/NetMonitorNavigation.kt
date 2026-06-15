@@ -48,6 +48,7 @@ import com.kmp.netmonitor.ui.dashboard.DashboardViewModel
 import com.kmp.netmonitor.ui.monitor.MonitorScreen
 import com.kmp.netmonitor.ui.monitor.MonitorViewModel
 import com.kmp.netmonitor.ui.monitor.PacketDetailScreen
+import com.kmp.netmonitor.ui.recorder.RecorderScreen
 import com.kmp.netmonitor.ui.rules.RuleEditScreen
 import com.kmp.netmonitor.ui.rules.RuleListScreen
 import com.kmp.netmonitor.ui.settings.SettingsScreen
@@ -62,6 +63,7 @@ object Routes {
     const val RULES = "rules"
     const val RULE_EDIT = "rule_edit/{ruleId}"
     const val RULE_NEW = "rule_edit/new"
+    const val RECORDER = "recorder"
     const val STATS = "stats"
     const val SETTINGS = "settings"
 }
@@ -72,6 +74,7 @@ val bottomNavItems = listOf(
     BottomNavItem(Routes.DASHBOARD, "总览", Icons.Default.Dashboard),
     BottomNavItem(Routes.MONITOR, "监控", Icons.Default.Monitor),
     BottomNavItem(Routes.RULES, "规则", Icons.Default.Rule),
+    BottomNavItem(Routes.RECORDER, "录制", Icons.Default.Videocam),
     BottomNavItem(Routes.STATS, "统计", Icons.Default.BarChart),
     BottomNavItem(Routes.SETTINGS, "设置", Icons.Default.Settings),
 )
@@ -253,6 +256,25 @@ fun NetMonitorNavigation() {
                 )
             }
 
+            // ─── 录制回放 ───
+            composable(Routes.RECORDER) {
+                val recorderVm: com.kmp.netmonitor.ui.recorder.RecorderViewModel = viewModel(
+                    factory = SimpleFactory {
+                        com.kmp.netmonitor.ui.recorder.RecorderViewModel(repository, app.mockEngine)
+                    }
+                )
+                val sessions by recorderVm.sessions.collectAsState()
+                val isRecording by recorderVm.isRecording.collectAsState()
+                RecorderScreen(
+                    sessions = sessions,
+                    isRecording = isRecording,
+                    onStartRecording = { name -> recorderVm.startRecording(name) },
+                    onStopRecording = { recorderVm.stopRecording() },
+                    onReplay = { session -> recorderVm.replay(session.name) },
+                    onDelete = { name -> recorderVm.delete(name) },
+                )
+            }
+
             // ─── 统计 ───
             composable(Routes.STATS) {
                 val vm: com.kmp.netmonitor.ui.stats.StatsViewModel = viewModel(
@@ -281,6 +303,32 @@ fun NetMonitorNavigation() {
                 val vpnRunning by vm.vpnRunning.collectAsState()
                 val caInitialized by vm.caInitialized.collectAsState()
                 val caCertPem by vm.caCertPem.collectAsState()
+                val exportData by vm.exportData.collectAsState()
+
+                // 导出数据写入 Downloads
+                LaunchedEffect(exportData) {
+                    val json = exportData ?: return@LaunchedEffect
+                    try {
+                        if (Build.VERSION.SDK_INT >= 29) {
+                            val values = android.content.ContentValues().apply {
+                                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, "NetMonitor-Export.json")
+                                put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/json")
+                                put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
+                            }
+                            val uri = context.contentResolver.insert(
+                                android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values
+                            )
+                            if (uri != null) {
+                                context.contentResolver.openOutputStream(uri)?.use {
+                                    it.write(json.toByteArray())
+                                }
+                                android.util.Log.d("Export", "导出成功")
+                            }
+                        }
+                    } catch (e: Exception) {
+                        android.util.Log.e("Export", "导出失败: ${e.message}")
+                    }
+                }
 
                 SettingsScreen(
                     vpnRunning = vpnRunning,
@@ -305,9 +353,7 @@ fun NetMonitorNavigation() {
                         }
                     },
                     onClearData = { vm.clearData() },
-                    onExportData = {
-                        // 导出功能预留
-                    },
+                    onExportData = { vm.exportPackets() },
                     onInstallCert = {
                         val pem = caCertPem
                         if (pem != null && pem.length > 100) {

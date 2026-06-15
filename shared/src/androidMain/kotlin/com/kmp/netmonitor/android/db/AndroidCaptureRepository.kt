@@ -5,6 +5,8 @@ import com.kmp.netmonitor.repository.CaptureRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 /**
  * [Compose 教学] Android 数据仓库实现 — 双层存储
@@ -24,7 +26,14 @@ import kotlinx.coroutines.flow.asStateFlow
  * 和依赖项。当前 MVP 阶段，数据库操作使用简单的 Map 存储模拟，
  * 后续替换为真实 SQLDelight 实现。
  */
-class AndroidCaptureRepository : CaptureRepository {
+class AndroidCaptureRepository(
+    private val cacheDir: java.io.File = java.io.File("")
+) : CaptureRepository {
+
+    companion object {
+        private const val RULES_FILE = "rules.json"
+        private val json = Json { ignoreUnknownKeys = true }
+    }
 
     // --- 第一层：内存缓存（最近 500 条） ---
     private val cache = PacketCache(maxSize = 500)
@@ -36,6 +45,10 @@ class AndroidCaptureRepository : CaptureRepository {
     private var nextRuleId = 1L
 
     private val _rules = MutableStateFlow<List<Rule>>(emptyList())
+
+    init {
+        loadRules()
+    }
 
     // --- 实现 CaptureRepository 接口 ---
 
@@ -77,16 +90,19 @@ class AndroidCaptureRepository : CaptureRepository {
         val ruleWithId = rule.copy(id = id)
         dbRules[id] = ruleWithId
         _rules.value = dbRules.values.toList()
+        saveRules()
     }
 
     override suspend fun updateRule(rule: Rule) {
         dbRules[rule.id] = rule
         _rules.value = dbRules.values.toList()
+        saveRules()
     }
 
     override suspend fun deleteRule(id: Long) {
         dbRules.remove(id)
         _rules.value = dbRules.values.toList()
+        saveRules()
     }
 
     override suspend fun getRule(id: Long): Rule? = dbRules[id]
@@ -96,4 +112,46 @@ class AndroidCaptureRepository : CaptureRepository {
 
     override suspend fun getTotalDownloadBytes(): Long =
         dbPackets.values.sumOf { it.response?.bodySize ?: 0 }
+
+    // --- 导出操作 ---
+
+    override suspend fun exportPacketsAsJson(): String {
+        return json.encodeToString(dbPackets.values.toList())
+    }
+
+    // --- 规则持久化 ---
+
+    /**
+     * 从 cacheDir/rules.json 加载规则
+     * 文件不存在时跳过（首次启动）
+     */
+    private fun loadRules() {
+        try {
+            val file = java.io.File(cacheDir, RULES_FILE)
+            if (!file.exists()) return
+            val text = file.readText()
+            if (text.isBlank()) return
+            val savedRules = json.decodeFromString<List<Rule>>(text)
+            dbRules.clear()
+            savedRules.forEach { dbRules[it.id] = it }
+            nextRuleId = (dbRules.keys.maxOrNull() ?: 0) + 1
+            _rules.value = dbRules.values.toList()
+        } catch (e: Exception) {
+            android.util.Log.e("AndroidCaptureRepository", "加载规则失败: ${e.message}")
+        }
+    }
+
+    /**
+     * 将当前规则保存到 cacheDir/rules.json
+     * 每次 add/update/delete 后调用
+     */
+    private fun saveRules() {
+        try {
+            val file = java.io.File(cacheDir, RULES_FILE)
+            val text = json.encodeToString(dbRules.values.toList())
+            file.writeText(text)
+        } catch (e: Exception) {
+            android.util.Log.e("AndroidCaptureRepository", "保存规则失败: ${e.message}")
+        }
+    }
 }

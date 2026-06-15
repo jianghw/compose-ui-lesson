@@ -61,4 +61,9 @@ interface CaptureRepository {
 
     /** 获取总下载字节数 */
     suspend fun getTotalDownloadBytes(): Long
+
+    // --- 导出操作 ---
+
+    /** 将所有数据包导出为 JSON 字符串 */
+    suspend fun exportPacketsAsJson(): String
 }

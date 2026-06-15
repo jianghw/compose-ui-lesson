@@ -45,6 +45,10 @@ class SettingsViewModel(
         if (certificateManager.isCaInitialized()) certificateManager.getCaCertPem() else null
     ).asStateFlow()
 
+    /** 导出的 JSON 数据（由 exportPackets() 填充） */
+    private val _exportData = MutableStateFlow<String?>(null)
+    val exportData: StateFlow<String?> = _exportData.asStateFlow()
+
     /**
      * 清除所有捕获的数据
      *
@@ -56,6 +60,19 @@ class SettingsViewModel(
     fun clearData() {
         viewModelScope.launch {
             repository.clearPackets()
+        }
+    }
+
+    /**
+     * 导出数据包为 JSON 字符串
+     *
+     * 调用 repository.exportPacketsAsJson() 并将结果写入 _exportData StateFlow，
+     * Navigation 层可以收集 exportData 并通过 MediaStore/ContentResolver 写入 Downloads。
+     */
+    fun exportPackets() {
+        viewModelScope.launch {
+            val json = repository.exportPacketsAsJson()
+            _exportData.value = json
         }
     }
 
